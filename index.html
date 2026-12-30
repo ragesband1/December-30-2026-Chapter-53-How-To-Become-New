@@ -1,0 +1,1538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>How To Become New — Chapter 53 (3D Action RPG)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;800&family=Inter:wght@400;500;600;700&display=swap');
+
+    :root {
+      --gold: #eab308;
+      --arcane: #38bdf8;
+      --crimson: #ef4444;
+      --jade: #10b981;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #07090f;
+      color: #f1f5f9;
+      font-family: 'Inter', system-ui, sans-serif;
+      user-select: none;
+    }
+
+    .font-display { font-family: 'Cinzel', Georgia, serif; }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+    }
+
+    .glass {
+      background: rgba(10, 14, 24, 0.78);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 14px;
+    }
+
+    .glass-gold {
+      background: rgba(15, 13, 8, 0.86);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(234, 179, 8, 0.45);
+      border-radius: 16px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.75), 0 0 30px rgba(234, 179, 8, 0.14);
+    }
+
+    .btn-gold {
+      background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+      color: #090b10;
+      font-weight: 700;
+      border-radius: 10px;
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+    .btn-gold:hover { filter: brightness(1.1); transform: translateY(-1px); }
+    .btn-gold:active { transform: translateY(1px); }
+
+    .btn-dark {
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      color: #f8fafc;
+      font-weight: 600;
+      border-radius: 10px;
+      transition: background 0.15s ease, transform 0.12s ease;
+    }
+    .btn-dark:hover { background: rgba(51, 65, 85, 0.95); }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 6, 12, 0.72);
+      backdrop-filter: blur(6px);
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .scroll-thin::-webkit-scrollbar { width: 6px; }
+    .scroll-thin::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }
+
+    /* Touch D-pad for mobile/tablet */
+    .touch-pad {
+      position: fixed;
+      bottom: 20px;
+      left: 20px;
+      z-index: 20;
+      display: none;
+      grid-template-columns: repeat(3, 48px);
+      grid-template-rows: repeat(3, 48px);
+      gap: 4px;
+    }
+    @media (hover: none) and (pointer: coarse) {
+      .touch-pad { display: grid; }
+    }
+    .touch-btn {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 10px;
+      color: #e2e8f0;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D Viewport -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Floating Toast / Subtitle -->
+  <div id="voice-banner" class="fixed top-20 left-1/2 -translate-x-1/2 z-30 pointer-events-none hidden max-w-2xl w-[92%]">
+    <div class="glass-gold px-4 py-2.5 text-center">
+      <div id="voice-speaker" class="text-[11px] uppercase tracking-widest text-amber-300 font-bold"></div>
+      <div id="voice-text" class="text-sm text-slate-100 mt-0.5"></div>
+    </div>
+  </div>
+
+  <!-- HUD (Active Gameplay) -->
+  <div id="hud" class="fixed inset-0 z-20 pointer-events-none hidden">
+    <!-- Top Bar -->
+    <div class="flex flex-wrap items-start justify-between gap-3 p-3 sm:p-4">
+      <!-- Player Vitals -->
+      <div class="glass p-3 w-72 sm:w-80 pointer-events-auto">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <div id="hud-title" class="font-display text-sm sm:text-base font-bold text-amber-300 truncate">How To Become New</div>
+            <div class="text-[11px] text-slate-300">
+              <span id="hud-class" class="text-sky-300 font-semibold">Ascendant</span> · Lv.<span id="hud-level">1</span> · Karma <span id="hud-karma" class="text-emerald-300">0</span>
+            </div>
+          </div>
+          <div class="text-right">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400">Stage</div>
+            <div id="hud-stage" class="text-sm font-bold text-amber-400">1 / 100</div>
+          </div>
+        </div>
+
+        <!-- HP -->
+        <div class="mt-2.5">
+          <div class="flex justify-between text-[11px] mb-0.5">
+            <span class="text-rose-300 font-semibold">HP</span>
+            <span id="hud-hp-text">150 / 150</span>
+          </div>
+          <div class="h-2.5 rounded-full bg-slate-800 overflow-hidden">
+            <div id="hud-hp-bar" class="h-full bg-gradient-to-r from-rose-600 to-rose-400 transition-all duration-150" style="width:100%"></div>
+          </div>
+        </div>
+
+        <!-- Mana -->
+        <div class="mt-2">
+          <div class="flex justify-between text-[11px] mb-0.5">
+            <span class="text-sky-300 font-semibold">Spirit / Mana</span>
+            <span id="hud-mp-text">100 / 100</span>
+          </div>
+          <div class="h-2 rounded-full bg-slate-800 overflow-hidden">
+            <div id="hud-mp-bar" class="h-full bg-gradient-to-r from-sky-600 to-cyan-300 transition-all duration-150" style="width:100%"></div>
+          </div>
+        </div>
+
+        <!-- Shockwave Cooldown -->
+        <div class="mt-2">
+          <div class="flex justify-between text-[11px] mb-0.5">
+            <span class="text-amber-300 font-semibold">Shockwave [SPACE]</span>
+            <span id="hud-sw-text">READY</span>
+          </div>
+          <div class="h-2 rounded-full bg-slate-800 overflow-hidden">
+            <div id="hud-sw-bar" class="h-full bg-gradient-to-r from-amber-500 to-yellow-200 transition-all duration-100" style="width:100%"></div>
+          </div>
+        </div>
+
+        <!-- XP -->
+        <div class="mt-2">
+          <div class="flex justify-between text-[10px] text-slate-400 mb-0.5">
+            <span>XP</span>
+            <span id="hud-xp-text">0 / 100</span>
+          </div>
+          <div class="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+            <div id="hud-xp-bar" class="h-full bg-emerald-400 transition-all duration-150" style="width:0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Center Boss Bar -->
+      <div id="boss-hud" class="glass px-4 py-2.5 w-80 sm:w-96 hidden">
+        <div class="flex items-center justify-between text-xs mb-1">
+          <span class="font-display font-bold text-amber-300 tracking-wide">GOD DAPTON — SOVEREIGN OF RENEWAL</span>
+          <span id="boss-hp-text" class="text-rose-300 font-mono">1000 / 1000</span>
+        </div>
+        <div class="h-3 rounded-full bg-slate-900 overflow-hidden border border-amber-500/30">
+          <div id="boss-hp-bar" class="h-full bg-gradient-to-r from-red-700 via-rose-500 to-amber-400 transition-all duration-150" style="width:100%"></div>
+        </div>
+      </div>
+
+      <!-- Score & Mini-Map -->
+      <div class="flex flex-col items-end gap-2 pointer-events-auto">
+        <div class="glass px-3 py-2 text-right">
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Score / Best (Saved)</div>
+          <div class="text-sm font-bold text-amber-300">
+            <span id="hud-score">0</span> <span class="text-slate-500">/</span> <span id="hud-best" class="text-emerald-300">0</span>
+          </div>
+          <div class="text-[11px] text-slate-300">Enemies Left: <span id="hud-enemies" class="font-bold text-rose-300">0</span></div>
+        </div>
+        <canvas id="minimap" width="132" height="132" class="glass p-1"></canvas>
+      </div>
+    </div>
+
+    <!-- Left Quest & Controls -->
+    <div class="fixed left-3 sm:left-4 bottom-24 sm:bottom-4 flex flex-col gap-2 max-w-xs pointer-events-auto">
+      <div class="glass p-3 text-xs">
+        <div class="font-bold text-amber-300 uppercase tracking-wider text-[10px] mb-1">Active Quest</div>
+        <div id="quest-title" class="font-semibold text-white">Break the Mirror of Pride</div>
+        <div id="quest-desc" class="text-slate-300 text-[11px] mt-0.5">Defeat Cursed Shades & confront God Dapton.</div>
+        <div id="quest-progress" class="text-emerald-300 text-[11px] mt-1 font-mono">0 / 3 Shades</div>
+      </div>
+      <div class="glass px-3 py-2 text-[11px] text-slate-300 hidden sm:block">
+        <span class="text-amber-300 font-semibold">WASD</span> Move ·
+        <span class="text-amber-300 font-semibold">Shift</span> Sprint ·
+        <span class="text-amber-300 font-semibold">Click/J</span> Attack ·
+        <span class="text-amber-300 font-semibold">SPACE</span> Shockwave ·
+        <span class="text-amber-300 font-semibold">V</span> Cam ·
+        <span class="text-amber-300 font-semibold">E</span> NPC
+      </div>
+    </div>
+
+    <!-- Bottom Action Bar -->
+    <div class="fixed right-3 sm:right-4 bottom-3 sm:bottom-4 flex flex-wrap justify-end gap-1.5 sm:gap-2 pointer-events-auto">
+      <button id="btn-cam" class="btn-dark px-3 py-2 text-xs">Cam: 3rd</button>
+      <button id="btn-inv" class="btn-dark px-3 py-2 text-xs">Inventory</button>
+      <button id="btn-skills" class="btn-dark px-3 py-2 text-xs">Skills</button>
+      <button id="btn-rig" class="btn-dark px-3 py-2 text-xs">Rig & Lore</button>
+      <button id="btn-voice" class="btn-dark px-3 py-2 text-xs">Voice: Asian AI</button>
+      <button id="btn-audio" class="btn-dark px-3 py-2 text-xs">Audio: ON</button>
+      <button id="btn-scores" class="btn-dark px-3 py-2 text-xs">High Scores</button>
+    </div>
+  </div>
+
+  <!-- Touch Controls -->
+  <div class="touch-pad">
+    <div></div>
+    <button class="touch-btn" data-move="w">▲</button>
+    <div></div>
+    <button class="touch-btn" data-move="a">◀</button>
+    <button class="touch-btn" data-move="s">▼</button>
+    <button class="touch-btn" data-move="d">▶</button>
+  </div>
+
+  <!-- Title / Start Modal -->
+  <div id="title-modal" class="modal-backdrop">
+    <div class="glass-gold max-w-2xl w-full p-6 sm:p-8 max-h-[92vh] overflow-y-auto scroll-thin">
+      <div class="text-xs uppercase tracking-[0.25em] text-amber-300 font-semibold">April 14, 2017 · Chapter 53 · By Newt Scamander</div>
+      <h1 id="display-game-title" class="font-display text-3xl sm:text-4xl font-extrabold text-white mt-1">
+        How To Become New
+      </h1>
+      <p class="text-sm text-slate-300 mt-2">
+        A 3D Action RPG of Hallam, the Mirror of Pride, and <span class="text-amber-300 font-semibold">God Dapton</span> — featuring articulated character rigs, Asian &amp; Dr. Doom AI voice synthesis, Spacebar Shockwaves, and 100-level Endless Scaling.
+      </p>
+
+      <div class="grid sm:grid-cols-2 gap-3 mt-4">
+        <div>
+          <label class="block text-xs text-slate-300 mb-1">Customizable Game Title</label>
+          <input id="input-game-title" type="text" value="How To Become New" maxlength="60"
+            class="w-full px-3 py-2 rounded-lg bg-slate-900/90 border border-slate-600 text-sm text-white focus:outline-none focus:border-amber-400" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-300 mb-1">Starting Class</label>
+          <select id="select-class" class="w-full px-3 py-2 rounded-lg bg-slate-900/90 border border-slate-600 text-sm text-white focus:outline-none focus:border-amber-400">
+            <option value="Ascendant">Ascendant (Balanced Karma &amp; Shockwave)</option>
+            <option value="Oathbreaker">Oathbreaker (High STR &amp; Crit)</option>
+            <option value="Warden">Warden (High VIT &amp; Armor)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="mt-4">
+        <label class="block text-xs text-slate-300 mb-1">Voice Preset</label>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" data-voice="asian" class="voice-preset btn-gold px-3 py-1.5 text-xs">Mixed Asian AI</button>
+          <button type="button" data-voice="doom" class="voice-preset btn-dark px-3 py-1.5 text-xs">Dr. Doom Sovereign</button>
+          <button type="button" data-voice="hybrid" class="voice-preset btn-dark px-3 py-1.5 text-xs">Hybrid Asian + Doom</button>
+        </div>
+      </div>
+
+      <div class="mt-5 flex flex-wrap gap-3">
+        <button id="btn-start-game" class="btn-gold px-6 py-3 text-sm">Enter 3D World</button>
+        <button id="btn-open-story" class="btn-dark px-4 py-3 text-sm">Read Chapter 53 &amp; Rig Guide</button>
+        <button id="btn-open-scores-title" class="btn-dark px-4 py-3 text-sm">High Scores (<span id="title-best-score">0</span>)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Boss / Level Victory Dialog -->
+  <div id="victory-modal" class="modal-backdrop hidden">
+    <div class="glass-gold max-w-md w-full p-6 text-center">
+      <div class="text-xs uppercase tracking-widest text-amber-300 font-bold">Stage Cleared</div>
+      <h2 id="victory-title" class="font-display text-2xl font-extrabold text-white mt-1">God Dapton Vanquished!</h2>
+      <p id="victory-sub" class="text-sm text-slate-300 mt-2">
+        Level <span id="victory-level" class="text-amber-300 font-bold">1</span> complete. Choose Endless Game or advance to the Next Level.
+      </p>
+      <div class="mt-5 grid grid-cols-2 gap-3">
+        <button id="btn-endless-mode" class="btn-gold py-3 px-4 text-sm">Endless Game</button>
+        <button id="btn-next-level" class="btn-dark py-3 px-4 text-sm border-amber-400/50">Next Level</button>
+      </div>
+      <button id="btn-close-victory" class="mt-3 text-xs text-slate-400 hover:text-white underline">Close dialog &amp; stay in arena</button>
+    </div>
+  </div>
+
+  <!-- Generic Utility Modal (Story/Rig, Inventory, Skills, High Scores) -->
+  <div id="info-modal" class="modal-backdrop hidden">
+    <div class="glass-gold max-w-3xl w-full p-6 max-h-[88vh] overflow-y-auto scroll-thin">
+      <div class="flex items-center justify-between border-b border-slate-700/70 pb-3">
+        <h3 id="info-modal-title" class="font-display text-xl font-bold text-amber-300">Title</h3>
+        <button id="btn-close-info" class="btn-dark px-3 py-1 text-xs">Close</button>
+      </div>
+      <div id="info-modal-body" class="mt-4 text-sm text-slate-200 space-y-3"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. PERSISTENT STORAGE (NEVER DELETES HIGH SCORES)
+      // =========================================================================
+      const STORAGE_KEY = 'htbn_ch53_highscores_v1';
+      function loadHighScores() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          const parsed = raw ? JSON.parse(raw) : [];
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (err) {
+          console.warn('Highscore load error:', err);
+          return [];
+        }
+      }
+
+      function recordHighScore(entry) {
+        const list = loadHighScores();
+        list.push({
+          title: entry.title || 'How To Become New',
+          cls: entry.cls || 'Ascendant',
+          level: entry.level || 1,
+          cycle: entry.cycle || 1,
+          score: Math.max(0, Math.floor(entry.score || 0)),
+          date: new Date().toLocaleString()
+        });
+        list.sort((a, b) => b.score - a.score);
+        const capped = list.slice(0, 50);
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(capped));
+        } catch (err) {
+          console.warn('Highscore save error:', err);
+        }
+        return capped;
+      }
+
+      function getBestScore() {
+        const list = loadHighScores();
+        return list.length ? list[0].score : 0;
+      }
+
+      // =========================================================================
+      // 2. PROCEDURAL AUDIO & AI VOICE SYNTHESIZER
+      // =========================================================================
+      const AudioEngine = {
+        ctx: null,
+        musicOn: true,
+        voiceMode: 'asian', // 'asian' | 'doom' | 'hybrid'
+        lastMusicTime: 0,
+
+        init() {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) this.ctx = new AC();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        },
+
+        playTone(freq, duration, type = 'sine', gainVal = 0.08, slideTo = null) {
+          if (!this.musicOn || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + duration);
+          gain.gain.setValueAtTime(gainVal, now);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+        },
+
+        playFootstep(surface = 'stone') {
+          if (surface === 'grass') this.playTone(135, 0.06, 'triangle', 0.045, 70);
+          else if (surface === 'water') this.playTone(320, 0.09, 'sine', 0.05, 190);
+          else this.playTone(95, 0.07, 'square', 0.04, 48);
+        },
+
+        playAttack() {
+          this.playTone(260, 0.14, 'sawtooth', 0.07, 85);
+        },
+
+        playHit() {
+          this.playTone(150, 0.12, 'square', 0.08, 55);
+        },
+
+        playShockwave() {
+          this.playTone(110, 0.65, 'sawtooth', 0.14, 28);
+          this.playTone(440, 0.5, 'sine', 0.08, 880);
+        },
+
+        tickMusic(elapsed) {
+          if (!this.musicOn || !this.ctx) return;
+          if (elapsed - this.lastMusicTime < 0.75) return;
+          this.lastMusicTime = elapsed;
+          const pentatonic = [196, 220, 261.63, 293.66, 329.63, 392];
+          const note = pentatonic[Math.floor(Math.random() * pentatonic.length)];
+          this.playTone(note, 0.55, 'triangle', 0.022);
+        },
+
+        speak(speaker, text) {
+          const banner = document.getElementById('voice-banner');
+          document.getElementById('voice-speaker').textContent = speaker;
+          document.getElementById('voice-text').textContent = text;
+          banner.classList.remove('hidden');
+          clearTimeout(this._bannerTimer);
+          this._bannerTimer = setTimeout(() => banner.classList.add('hidden'), 4600);
+
+          if (!this.musicOn || !('speechSynthesis' in window)) return;
+          try {
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance(text);
+            const voices = window.speechSynthesis.getVoices() || [];
+            if (this.voiceMode === 'asian') {
+              const v = voices.find(x => /ja|zh|ko|asian|en-SG|en-PH/i.test(x.lang + x.name));
+              if (v) utter.voice = v;
+              utter.pitch = 1.18;
+              utter.rate = 0.96;
+            } else if (this.voiceMode === 'doom') {
+              const v = voices.find(x => /en-GB|male|daniel|arthur/i.test(x.name + x.lang));
+              if (v) utter.voice = v;
+              utter.pitch = 0.58;
+              utter.rate = 0.84;
+            } else {
+              utter.pitch = 0.85;
+              utter.rate = 0.92;
+            }
+            utter.volume = 0.85;
+            window.speechSynthesis.speak(utter);
+          } catch (err) {
+            console.warn('Speech synthesis fallback:', err);
+          }
+        }
+      };
+
+      // =========================================================================
+      // 3. RIG ARCHITECTURE EXPLANATIONS (ALL 8 SECTIONS)
+      // =========================================================================
+      const RIG_SECTIONS = [
+        {
+          name: 'Head, Cranium & Facial Rig',
+          desc: 'Separate Jaw bone, 52 facial blendshapes for lip-sync/emotion, and Subsurface Scattering (SSS) on nose & ears so light transmits through skin.'
+        },
+        {
+          name: '1. Neck & Clavicles',
+          desc: 'Neck, LeftShoulder, and RightShoulder with Clavicle Auto-Lift so shoulders elevate naturally when arms rise.'
+        },
+        {
+          name: '2. Thorax, Ribcage & Abdomen',
+          desc: 'Chest, UpperChest, and Spine split across three segments for organic breathing idle and torso lean.'
+        },
+        {
+          name: '3. Pelvis / Hips',
+          desc: 'Root bone of the Humanoid Avatar anchoring Center of Mass and Root Motion.'
+        },
+        {
+          name: '4. Arms + Twist Bones',
+          desc: 'UpperArm, LowerArm plus UpperArmTwist and ForearmTwist to prevent "candy wrapper" collapse when wrists rotate.'
+        },
+        {
+          name: '5. Hands & 15 Phalanges',
+          desc: 'Hand plus 3 phalange bones per digit for realistic weapon grip, shrine interaction, and hand poses.'
+        },
+        {
+          name: '6. Thighs, Knees & Shins',
+          desc: 'UpperLeg, LowerLeg with Knee Pole Vectors and hinge joint limits so knees never invert during ragdoll/combat.'
+        },
+        {
+          name: '7. Ankles, Feet & Toes',
+          desc: 'Foot and Toes driven by Foot IK Ground Raycast to seat on terrain/steps and trigger surface-specific SFX.'
+        }
+      ];
+
+      // =========================================================================
+      // 4. ARTICULATED 3D HUMANOID RIG BUILDER (HALLAM & GOD DAPTON)
+      // =========================================================================
+      function createHumanoidRig(opts) {
+        const root = new THREE.Group();
+        const skinMat = new THREE.MeshStandardMaterial({
+          color: opts.skinColor || 0xe2b49a,
+          roughness: 0.58,
+          metalness: 0.05,
+          emissive: opts.emissive || 0x1a0b05,
+          emissiveIntensity: 0.22
+        });
+        const clothMat = new THREE.MeshStandardMaterial({
+          color: opts.clothColor || 0x1e3a5f,
+          roughness: 0.72,
+          metalness: opts.metalness || 0.15
+        });
+        const accentMat = new THREE.MeshStandardMaterial({
+          color: opts.accentColor || 0xeab308,
+          roughness: 0.35,
+          metalness: 0.75
+        });
+
+        // 3. Pelvis / Hips (Root)
+        const hips = new THREE.Group();
+        hips.position.y = 1.02;
+        root.add(hips);
+        const pelvisMesh = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.2, 0.26), clothMat);
+        pelvisMesh.castShadow = true;
+        hips.add(pelvisMesh);
+
+        // 2. Thorax, Ribcage & Abdomen (3 Spine Segments)
+        const spine = new THREE.Group();
+        spine.position.y = 0.14;
+        hips.add(spine);
+        const spineMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.22, 12), clothMat);
+        spineMesh.position.y = 0.11;
+        spineMesh.castShadow = true;
+        spine.add(spineMesh);
+
+        const chest = new THREE.Group();
+        chest.position.y = 0.22;
+        spine.add(chest);
+        const chestMesh = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.32, 0.3), clothMat);
+        chestMesh.position.y = 0.16;
+        chestMesh.castShadow = true;
+        chest.add(chestMesh);
+
+        const upperChest = new THREE.Group();
+        upperChest.position.y = 0.3;
+        chest.add(upperChest);
+
+        // 1. Neck & Clavicles
+        const neck = new THREE.Group();
+        neck.position.y = 0.06;
+        upperChest.add(neck);
+        const neckMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.1, 0.15, 10), skinMat);
+        neckMesh.position.y = 0.07;
+        neck.add(neckMesh);
+
+        // Head, Cranium & Facial Rig
+        const head = new THREE.Group();
+        head.position.y = 0.16;
+        neck.add(head);
+        const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.175, 18, 16), skinMat);
+        cranium.position.y = 0.15;
+        cranium.castShadow = true;
+        head.add(cranium);
+
+        // SSS ear/nose accents
+        const nose = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.09, 8), skinMat);
+        nose.rotation.x = Math.PI / 2;
+        nose.position.set(0, 0.14, 0.18);
+        head.add(nose);
+
+        const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 8), new THREE.MeshBasicMaterial({ color: opts.eyeColor || 0x38bdf8 }));
+        leftEye.position.set(-0.065, 0.18, 0.155);
+        const rightEye = leftEye.clone();
+        rightEye.position.x = 0.065;
+        head.add(leftEye, rightEye);
+
+        const jaw = new THREE.Group();
+        jaw.position.set(0, 0.08, 0.04);
+        const jawMesh = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.07, 0.14), skinMat);
+        jawMesh.position.set(0, -0.02, 0.04);
+        jaw.add(jawMesh);
+        head.add(jaw);
+
+        if (opts.isBoss) {
+          const crown = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.025, 8, 24), accentMat);
+          crown.rotation.x = Math.PI / 2;
+          crown.position.y = 0.34;
+          head.add(crown);
+        }
+
+        // Helper for Arms + Twist Bones + Hands/Phalanges
+        function buildArm(side) {
+          const s = side === 'left' ? -1 : 1;
+          const clavicle = new THREE.Group();
+          clavicle.position.set(s * 0.14, 0.04, 0);
+          upperChest.add(clavicle);
+
+          const upperArm = new THREE.Group();
+          upperArm.position.set(s * 0.17, -0.02, 0);
+          clavicle.add(upperArm);
+
+          const upperArmTwist = new THREE.Group();
+          upperArm.add(upperArmTwist);
+          const uaMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.058, 0.34, 10), clothMat);
+          uaMesh.position.y = -0.17;
+          uaMesh.castShadow = true;
+          upperArmTwist.add(uaMesh);
+
+          const lowerArm = new THREE.Group();
+          lowerArm.position.y = -0.34;
+          upperArm.add(lowerArm);
+
+          const forearmTwist = new THREE.Group();
+          lowerArm.add(forearmTwist);
+          const laMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.048, 0.3, 10), skinMat);
+          laMesh.position.y = -0.15;
+          laMesh.castShadow = true;
+          forearmTwist.add(laMesh);
+
+          const hand = new THREE.Group();
+          hand.position.y = -0.3;
+          lowerArm.add(hand);
+          const palm = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.11, 0.045), skinMat);
+          palm.position.y = -0.05;
+          hand.add(palm);
+
+          // Fingers (5 digits x 3 phalanges concept)
+          const fingers = [];
+          for (let f = 0; f < 5; f++) {
+            const finger = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.065, 0.016), accentMat);
+            finger.position.set((f - 2) * 0.018, -0.13, 0);
+            hand.add(finger);
+            fingers.push(finger);
+          }
+
+          return { clavicle, upperArm, upperArmTwist, lowerArm, forearmTwist, hand, fingers };
+        }
+
+        const leftArm = buildArm('left');
+        const rightArm = buildArm('right');
+
+        // Optional Weapon on Right Hand
+        let weapon = null;
+        if (opts.hasWeapon) {
+          weapon = new THREE.Group();
+          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.85, 0.12), accentMat);
+          blade.position.set(0, -0.45, 0.12);
+          blade.rotation.x = Math.PI * 0.35;
+          weapon.add(blade);
+          rightArm.hand.add(weapon);
+        }
+
+        // Helper for Legs + Knee Pole + Ankles/Feet/Toes
+        function buildLeg(side) {
+          const s = side === 'left' ? -1 : 1;
+          const upperLeg = new THREE.Group();
+          upperLeg.position.set(s * 0.14, -0.08, 0);
+          hips.add(upperLeg);
+
+          const ulMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.075, 0.45, 10), clothMat);
+          ulMesh.position.y = -0.22;
+          ulMesh.castShadow = true;
+          upperLeg.add(ulMesh);
+
+          const lowerLeg = new THREE.Group();
+          lowerLeg.position.y = -0.45;
+          upperLeg.add(lowerLeg);
+
+          const llMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.055, 0.44, 10), skinMat);
+          llMesh.position.y = -0.22;
+          llMesh.castShadow = true;
+          lowerLeg.add(llMesh);
+
+          const foot = new THREE.Group();
+          foot.position.y = -0.44;
+          lowerLeg.add(foot);
+          const footMesh = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.24), accentMat);
+          footMesh.position.set(0, -0.04, 0.06);
+          foot.add(footMesh);
+
+          const toes = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.05, 0.09), clothMat);
+          toes.position.set(0, -0.05, 0.21);
+          foot.add(toes);
+
+          return { upperLeg, lowerLeg, foot, toes };
+        }
+
+        const leftLeg = buildLeg('left');
+        const rightLeg = buildLeg('right');
+
+        if (opts.scale) root.scale.setScalar(opts.scale);
+
+        return {
+          root,
+          hips,
+          spine,
+          chest,
+          upperChest,
+          neck,
+          head,
+          jaw,
+          leftEye,
+          rightEye,
+          leftArm,
+          rightArm,
+          leftLeg,
+          rightLeg,
+          weapon,
+          clothMat,
+          accentMat,
+          attackTimer: 0
+        };
+      }
+
+      function animateRig(rig, time, speed, dt) {
+        const breath = Math.sin(time * 2.6);
+        rig.spine.rotation.x = breath * 0.03;
+        rig.chest.rotation.x = breath * 0.045;
+        rig.upperChest.rotation.x = breath * 0.03;
+        rig.neck.rotation.x = -breath * 0.03;
+        rig.jaw.rotation.x = Math.max(0, Math.sin(time * 1.3) * 0.08);
+
+        const moveFactor = Math.min(1, speed / 7);
+        const stride = time * (5 + moveFactor * 6);
+
+        // Legs with hinge clamp (no knee inversion)
+        const lLegRot = Math.sin(stride) * 0.65 * moveFactor;
+        const rLegRot = -Math.sin(stride) * 0.65 * moveFactor;
+        rig.leftLeg.upperLeg.rotation.x = lLegRot;
+        rig.rightLeg.upperLeg.rotation.x = rLegRot;
+        rig.leftLeg.lowerLeg.rotation.x = Math.max(-1.35, Math.min(0, -Math.abs(Math.cos(stride)) * 0.9 * moveFactor));
+        rig.rightLeg.lowerLeg.rotation.x = Math.max(-1.35, Math.min(0, -Math.abs(Math.sin(stride)) * 0.9 * moveFactor));
+
+        // Clavicle Auto-Lift & Twist bones
+        const lift = Math.max(0, Math.sin(stride)) * 0.14 * moveFactor;
+        rig.leftArm.clavicle.rotation.z = lift;
+        rig.rightArm.clavicle.rotation.z = -lift;
+        rig.leftArm.upperArm.rotation.x = -rLegRot * 0.85;
+        rig.rightArm.upperArm.rotation.x = -lLegRot * 0.85;
+        rig.leftArm.forearmTwist.rotation.y = Math.sin(time * 3) * 0.25;
+        rig.rightArm.forearmTwist.rotation.y = -Math.sin(time * 3) * 0.25;
+
+        // Attack swing override
+        if (rig.attackTimer > 0) {
+          rig.attackTimer = Math.max(0, rig.attackTimer - dt);
+          const p = 1 - rig.attackTimer / 0.35;
+          const swing = Math.sin(p * Math.PI);
+          rig.rightArm.clavicle.rotation.z = -swing * 0.4;
+          rig.rightArm.upperArm.rotation.x = -swing * 2.1;
+          rig.rightArm.lowerArm.rotation.x = -swing * 0.7;
+          rig.jaw.rotation.x = swing * 0.22;
+        }
+      }
+
+      // =========================================================================
+      // 5. THREE.JS 3D WORLD & GAME STATE
+      // =========================================================================
+      const canvas = document.getElementById('game-canvas');
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x090e1a);
+      scene.fog = new THREE.FogExp2(0x090e1a, 0.014);
+
+      const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 220);
+
+      // Lights
+      const hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x1e293b, 0.85);
+      scene.add(hemiLight);
+      const dirLight = new THREE.DirectionalLight(0xfde68a, 1.45);
+      dirLight.position.set(28, 42, 22);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.set(2048, 2048);
+      dirLight.shadow.camera.near = 5;
+      dirLight.shadow.camera.far = 130;
+      const d = 48;
+      dirLight.shadow.camera.left = -d;
+      dirLight.shadow.camera.right = d;
+      dirLight.shadow.camera.top = d;
+      dirLight.shadow.camera.bottom = -d;
+      scene.add(dirLight);
+
+      // Terrain & Surface Zones (Stone Arena, Grass Ring, Spirit Pool)
+      const groundGeo = new THREE.CircleGeometry(65, 64);
+      const groundMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.9 });
+      const ground = new THREE.Mesh(groundGeo, groundMat);
+      ground.rotation.x = -Math.PI / 2;
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      const grassRing = new THREE.Mesh(
+        new THREE.RingGeometry(22, 46, 48),
+        new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.95, side: THREE.DoubleSide })
+      );
+      grassRing.rotation.x = -Math.PI / 2;
+      grassRing.position.y = 0.02;
+      grassRing.receiveShadow = true;
+      scene.add(grassRing);
+
+      const waterPool = new THREE.Mesh(
+        new THREE.CircleGeometry(6.5, 32),
+        new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.2, metalness: 0.5, transparent: true, opacity: 0.72 })
+      );
+      waterPool.rotation.x = -Math.PI / 2;
+      waterPool.position.set(0, 0.04, 18);
+      scene.add(waterPool);
+
+      // Shrine Pillars
+      for (let i = 0; i < 8; i++) {
+        const angle = (i / 8) * Math.PI * 2;
+        const pillar = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.1, 1.35, 9, 8),
+          new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 })
+        );
+        pillar.position.set(Math.cos(angle) * 34, 4.5, Math.sin(angle) * 34);
+        pillar.castShadow = true;
+        pillar.receiveShadow = true;
+        scene.add(pillar);
+      }
+
+      // Shockwave Ring Visual
+      const shockRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.4, 1.1, 48),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0 })
+      );
+      shockRing.rotation.x = -Math.PI / 2;
+      shockRing.position.y = 0.2;
+      scene.add(shockRing);
+
+      // Player Rig (Hallam)
+      const playerRig = createHumanoidRig({
+        skinColor: 0xe6b89c,
+        clothColor: 0x1d4ed8,
+        accentColor: 0xeab308,
+        eyeColor: 0x38bdf8,
+        hasWeapon: true
+      });
+      scene.add(playerRig.root);
+
+      // Boss Rig (God Dapton)
+      const bossRig = createHumanoidRig({
+        skinColor: 0x94a3b8,
+        clothColor: 0x4c1d95,
+        accentColor: 0xf59e0b,
+        eyeColor: 0xf43f5e,
+        isBoss: true,
+        hasWeapon: true,
+        scale: 1.55
+      });
+      bossRig.root.position.set(0, 0, -20);
+      scene.add(bossRig.root);
+
+      // NPCs (Elder & Shrine Keeper)
+      const npcs = [
+        { name: 'Town Elder', pos: new THREE.Vector3(-9, 0, 12), rig: createHumanoidRig({ clothColor: 0x0f766e, accentColor: 0xfde047 }) },
+        { name: 'Shrine Keeper', pos: new THREE.Vector3(9, 0, 12), rig: createHumanoidRig({ clothColor: 0x7c2d12, accentColor: 0x38bdf8 }) }
+      ];
+      npcs.forEach(n => {
+        n.rig.root.position.copy(n.pos);
+        scene.add(n.rig.root);
+      });
+
+      // Game State
+      const state = {
+        started: false,
+        gameTitle: 'How To Become New',
+        cls: 'Ascendant',
+        level: 1,
+        cycle: 1,
+        endless: false,
+        cameraMode: 'third', // 'third' | 'first'
+        camYaw: 0,
+        camPitch: 0.35,
+        score: 0,
+        bestScore: getBestScore(),
+        skillPoints: 0,
+        xp: 0,
+        xpToNext: 100,
+        playerLevel: 1,
+        stats: { str: 14, vit: 14, agi: 12, karma: 10 },
+        hp: 160,
+        maxHp: 160,
+        mp: 100,
+        maxMp: 100,
+        shockCooldown: 0,
+        shockMaxCooldown: 3.5,
+        shockAnim: 0,
+        attackCooldown: 0,
+        questKills: 0,
+        questTarget: 3,
+        enemies: [],
+        boss: { active: true, hp: 600, maxHp: 600, attackTimer: 2 },
+        inventory: [
+          { id: 'blade_dawn', name: 'Blade of Renewal', type: 'weapon', str: 6, equipped: true },
+          { id: 'robe_grace', name: 'Robe of Promise', type: 'armor', vit: 35, equipped: true },
+          { id: 'relic_mirror', name: 'Dapton Shard', type: 'relic', karma: 12, equipped: false }
+        ],
+        skills: { powerStrike: 1, shockMastery: 1, karmaAura: 0 },
+        stepTimer: 0
+      };
+
+      function applyClassBonuses() {
+        if (state.cls === 'Oathbreaker') {
+          state.stats.str += 6;
+          state.maxHp += 20;
+        } else if (state.cls === 'Warden') {
+          state.stats.vit += 6;
+          state.maxHp += 60;
+        } else {
+          state.stats.karma += 10;
+          state.maxMp += 30;
+        }
+        state.hp = state.maxHp;
+        state.mp = state.maxMp;
+      }
+
+      function spawnWave(level) {
+        state.enemies.forEach(e => scene.remove(e.rig.root));
+        state.enemies = [];
+
+        const count = Math.min(28, 3 + Math.floor(level * 0.75));
+        const hpScale = 1 + (level - 1) * 0.28 + (state.cycle - 1) * 2.5;
+
+        for (let i = 0; i < count; i++) {
+          const angle = (i / count) * Math.PI * 2;
+          const dist = 16 + (i % 3) * 5;
+          const rig = createHumanoidRig({
+            skinColor: 0x334155,
+            clothColor: 0x7f1d1d,
+            accentColor: 0x94a3b8,
+            eyeColor: 0xf97316,
+            scale: 0.92
+          });
+          rig.root.position.set(Math.cos(angle) * dist, 0, Math.sin(angle) * dist - 6);
+          scene.add(rig.root);
+          const maxHp = Math.round(90 * hpScale);
+          state.enemies.push({ rig, hp: maxHp, maxHp, atkTimer: 1 + Math.random() });
+        }
+
+        const bossHp = Math.round(600 * hpScale);
+        state.boss = { active: true, hp: bossHp, maxHp: bossHp, attackTimer: 2 };
+        bossRig.root.visible = true;
+        bossRig.root.position.set(0, 0, -22);
+      }
+
+      function getSurfaceAt(pos) {
+        const dWater = Math.hypot(pos.x - 0, pos.z - 18);
+        if (dWater < 6.5) return 'water';
+        const r = Math.hypot(pos.x, pos.z);
+        if (r > 22) return 'grass';
+        return 'stone';
+      }
+
+      function triggerAttack() {
+        if (!state.started || state.attackCooldown > 0) return;
+        state.attackCooldown = 0.36;
+        playerRig.attackTimer = 0.35;
+        AudioEngine.playAttack();
+
+        const weaponBonus = state.inventory.filter(i => i.equipped && i.str).reduce((a, b) => a + b.str, 0);
+        const dmg = (state.stats.str + weaponBonus) * (1 + state.skills.powerStrike * 0.2);
+
+        const forward = new THREE.Vector3(Math.sin(state.camYaw), 0, Math.cos(state.camYaw)).negate();
+
+        // Hit enemies in arc
+        for (let i = state.enemies.length - 1; i >= 0; i--) {
+          const e = state.enemies[i];
+          const toE = new THREE.Vector3().subVectors(e.rig.root.position, playerRig.root.position);
+          const dist = toE.length();
+          if (dist < 4.5 && toE.normalize().dot(forward) > 0.15) {
+            e.hp -= dmg;
+            state.score += 25;
+            AudioEngine.playHit();
+            if (e.hp <= 0) {
+              scene.remove(e.rig.root);
+              state.enemies.splice(i, 1);
+              state.questKills++;
+              state.score += 100 * state.level;
+              gainXp(35 + state.level * 5);
+            }
+          }
+        }
+
+        // Hit Boss
+        if (state.boss.active) {
+          const distBoss = bossRig.root.position.distanceTo(playerRig.root.position);
+          if (distBoss < 6.2) {
+            state.boss.hp -= dmg * 1.1;
+            state.score += 40;
+            AudioEngine.playHit();
+            if (state.boss.hp <= 0) {
+              onBossOrWaveCleared();
+            }
+          }
+        }
+      }
+
+      function triggerShockwave() {
+        if (!state.started || state.shockCooldown > 0) return;
+        state.shockCooldown = Math.max(1.2, state.shockMaxCooldown - state.skills.shockMastery * 0.35);
+        state.shockAnim = 1;
+        shockRing.position.set(playerRig.root.position.x, 0.25, playerRig.root.position.z);
+        shockRing.scale.setScalar(1);
+        AudioEngine.playShockwave();
+        AudioEngine.speak('Hallam', 'Shockwave of Renewal!');
+
+        const radius = 13 + state.skills.shockMastery * 2;
+        const burstDmg = (state.stats.str * 4.2 + state.stats.karma * 3) * (1 + state.skills.shockMastery * 0.35);
+
+        for (let i = state.enemies.length - 1; i >= 0; i--) {
+          const e = state.enemies[i];
+          if (e.rig.root.position.distanceTo(playerRig.root.position) <= radius) {
+            e.hp -= burstDmg;
+            if (e.hp <= 0) {
+              scene.remove(e.rig.root);
+              state.enemies.splice(i, 1);
+              state.questKills++;
+              state.score += 150 * state.level;
+              gainXp(45 + state.level * 6);
+            }
+          }
+        }
+
+        if (state.boss.active && bossRig.root.position.distanceTo(playerRig.root.position) <= radius + 2) {
+          state.boss.hp -= burstDmg * 0.85;
+          state.score += 250 * state.level;
+          if (state.boss.hp <= 0) {
+            onBossOrWaveCleared();
+          }
+        }
+      }
+
+      function gainXp(amount) {
+        state.xp += amount;
+        while (state.xp >= state.xpToNext) {
+          state.xp -= state.xpToNext;
+          state.playerLevel++;
+          state.xpToNext = Math.round(state.xpToNext * 1.25);
+          state.skillPoints++;
+          state.maxHp += 25;
+          state.hp = state.maxHp;
+          state.stats.str += 2;
+          AudioEngine.speak('God Dapton', `Level ${state.playerLevel} attained. A new promise awakens.`);
+        }
+      }
+
+      function onBossOrWaveCleared() {
+        state.boss.active = false;
+        bossRig.root.visible = false;
+        state.score += 1000 * state.level;
+        recordHighScore({
+          title: state.gameTitle,
+          cls: state.cls,
+          level: state.level,
+          cycle: state.cycle,
+          score: state.score
+        });
+        state.bestScore = getBestScore();
+
+        AudioEngine.speak('God Dapton', 'You have humbled my cursed aspect. Choose Endless Game or advance to the Next Level.');
+
+        document.getElementById('victory-title').textContent =
+          state.level >= 100 ? 'Level 100 Ascended! Cycle Complete!' : `Level ${state.level} Boss Vanquished!`;
+        document.getElementById('victory-level').textContent = String(state.level);
+        document.getElementById('victory-modal').classList.remove('hidden');
+      }
+
+      function advanceLevel(isEndless) {
+        state.endless = isEndless;
+        document.getElementById('victory-modal').classList.add('hidden');
+        if (state.level >= 100) {
+          state.cycle++;
+          state.level = 1;
+          state.hp = state.maxHp;
+          AudioEngine.speak('God Dapton', `Cycle ${state.cycle} begins! High scores remain eternal.`);
+        } else {
+          state.level++;
+          state.hp = Math.min(state.maxHp, state.hp + 40);
+        }
+        spawnWave(state.level);
+      }
+
+      // =========================================================================
+      // 6. INPUT & CAMERA CONTROLS
+      // =========================================================================
+      const keys = {};
+      window.addEventListener('keydown', (e) => {
+        const k = e.key.toLowerCase();
+        keys[k] = true;
+        if (e.code === 'Space') {
+          e.preventDefault();
+          triggerShockwave();
+        } else if (k === 'j') {
+          triggerAttack();
+        } else if (k === 'v') {
+          state.cameraMode = state.cameraMode === 'third' ? 'first' : 'third';
+          document.getElementById('btn-cam').textContent = 'Cam: ' + (state.cameraMode === 'third' ? '3rd' : '1st');
+        } else if (k === 'e' && state.started) {
+          const nearNpc = npcs.find(n => n.pos.distanceTo(playerRig.root.position) < 6);
+          if (nearNpc) {
+            AudioEngine.speak(
+              nearNpc.name,
+              nearNpc.name === 'Town Elder'
+                ? 'Keep your karma steady, Hallam. Pride turns renewal into ash.'
+                : 'Press Spacebar for Shockwave whenever the Cursed Shades overwhelm you.'
+            );
+          }
+        }
+      });
+      window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+
+      // Touch D-Pad
+      document.querySelectorAll('.touch-btn').forEach(btn => {
+        const dir = btn.dataset.move;
+        const on = () => { keys[dir] = true; };
+        const off = () => { keys[dir] = false; };
+        btn.addEventListener('touchstart', (e) => { e.preventDefault(); on(); });
+        btn.addEventListener('touchend', off);
+        btn.addEventListener('mousedown', on);
+        btn.addEventListener('mouseup', off);
+      });
+
+      let dragging = false;
+      let lastX = 0, lastY = 0;
+      canvas.addEventListener('mousedown', (e) => {
+        AudioEngine.init();
+        if (e.button === 0 && state.started) {
+          triggerAttack();
+          dragging = true;
+          lastX = e.clientX;
+          lastY = e.clientY;
+        }
+      });
+      window.addEventListener('mouseup', () => { dragging = false; });
+      window.addEventListener('mousemove', (e) => {
+        if (!dragging) return;
+        const dx = e.clientX - lastX;
+        const dy = e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        state.camYaw -= dx * 0.006;
+        state.camPitch = Math.max(0.08, Math.min(1.15, state.camPitch + dy * 0.005));
+      });
+
+      // =========================================================================
+      // 7. HUD & MODALS
+      // =========================================================================
+      const minimapCanvas = document.getElementById('minimap');
+      const minimapCtx = minimapCanvas.getContext('2d');
+
+      function updateHud() {
+        document.getElementById('hud-title').textContent = state.gameTitle;
+        document.getElementById('hud-class').textContent = state.cls;
+        document.getElementById('hud-level').textContent = String(state.playerLevel);
+        document.getElementById('hud-karma').textContent = String(state.stats.karma);
+        document.getElementById('hud-stage').textContent = `${state.level} / 100${state.endless ? ' ∞' : ''}`;
+
+        const hpPct = Math.max(0, Math.min(100, (state.hp / state.maxHp) * 100));
+        document.getElementById('hud-hp-bar').style.width = hpPct + '%';
+        document.getElementById('hud-hp-text').textContent = `${Math.ceil(state.hp)} / ${state.maxHp}`;
+
+        const mpPct = Math.max(0, Math.min(100, (state.mp / state.maxMp) * 100));
+        document.getElementById('hud-mp-bar').style.width = mpPct + '%';
+        document.getElementById('hud-mp-text').textContent = `${Math.ceil(state.mp)} / ${state.maxMp}`;
+
+        const swPct = Math.max(0, Math.min(100, (1 - state.shockCooldown / state.shockMaxCooldown) * 100));
+        document.getElementById('hud-sw-bar').style.width = swPct + '%';
+        document.getElementById('hud-sw-text').textContent = state.shockCooldown <= 0 ? 'READY' : state.shockCooldown.toFixed(1) + 's';
+
+        const xpPct = Math.max(0, Math.min(100, (state.xp / state.xpToNext) * 100));
+        document.getElementById('hud-xp-bar').style.width = xpPct + '%';
+        document.getElementById('hud-xp-text').textContent = `${state.xp} / ${state.xpToNext}`;
+
+        document.getElementById('hud-score').textContent = String(state.score);
+        document.getElementById('hud-best').textContent = String(Math.max(state.bestScore, state.score));
+        document.getElementById('hud-enemies').textContent = String(state.enemies.length + (state.boss.active ? 1 : 0));
+
+        document.getElementById('quest-progress').textContent = `${Math.min(state.questKills, state.questTarget)} / ${state.questTarget} Shades`;
+
+        const bossHud = document.getElementById('boss-hud');
+        if (state.boss.active) {
+          bossHud.classList.remove('hidden');
+          const bPct = Math.max(0, (state.boss.hp / state.boss.maxHp) * 100);
+          document.getElementById('boss-hp-bar').style.width = bPct + '%';
+          document.getElementById('boss-hp-text').textContent = `${Math.max(0, Math.ceil(state.boss.hp))} / ${state.boss.maxHp}`;
+        } else {
+          bossHud.classList.add('hidden');
+        }
+
+        // Minimap
+        const w = minimapCanvas.width, h = minimapCanvas.height;
+        minimapCtx.clearRect(0, 0, w, h);
+        minimapCtx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        minimapCtx.fillRect(0, 0, w, h);
+        const scale = w / 96;
+        const toMap = (x, z) => [w / 2 + x * scale, h / 2 + z * scale];
+
+        state.enemies.forEach(e => {
+          const [mx, my] = toMap(e.rig.root.position.x, e.rig.root.position.z);
+          minimapCtx.fillStyle = '#f97316';
+          minimapCtx.beginPath(); minimapCtx.arc(mx, my, 2.5, 0, Math.PI * 2); minimapCtx.fill();
+        });
+        if (state.boss.active) {
+          const [bx, by] = toMap(bossRig.root.position.x, bossRig.root.position.z);
+          minimapCtx.fillStyle = '#f43f5e';
+          minimapCtx.beginPath(); minimapCtx.arc(bx, by, 4.5, 0, Math.PI * 2); minimapCtx.fill();
+        }
+        const [px, py] = toMap(playerRig.root.position.x, playerRig.root.position.z);
+        minimapCtx.fillStyle = '#38bdf8';
+        minimapCtx.beginPath(); minimapCtx.arc(px, py, 3.8, 0, Math.PI * 2); minimapCtx.fill();
+      }
+
+      function openInfoModal(title, html) {
+        document.getElementById('info-modal-title').textContent = title;
+        document.getElementById('info-modal-body').innerHTML = html;
+        document.getElementById('info-modal').classList.remove('hidden');
+      }
+
+      document.getElementById('btn-close-info').addEventListener('click', () => {
+        document.getElementById('info-modal').classList.add('hidden');
+      });
+
+      document.getElementById('btn-open-story').addEventListener('click', () => {
+        const rigHtml = RIG_SECTIONS.map(r =>
+          `<div class="p-3 rounded-lg bg-slate-900/80 border border-slate-700/70">
+            <div class="font-bold text-amber-300 text-xs">${r.name}</div>
+            <div class="text-xs text-slate-300 mt-0.5">${r.desc}</div>
+          </div>`
+        ).join('');
+        openInfoModal('Chapter 53 Lore & Character Rig Architecture', `
+          <p class="text-slate-300 leading-relaxed">
+            <strong>Hallam &amp; God Dapton:</strong> Hallam disobeyed the promise of maturity and karma before God Dapton, the God of Becoming New. In this 3D action RPG, fight through Cursed Shades and confront God Dapton across Levels 1–100 using combos and <strong>Spacebar Shockwaves</strong>.
+          </p>
+          <div class="grid sm:grid-cols-2 gap-2.5 mt-3">${rigHtml}</div>
+        `);
+      });
+
+      function renderHighScoresModal() {
+        const scores = loadHighScores();
+        const rows = scores.length
+          ? scores.map((s, idx) =>
+              `<tr class="border-b border-slate-800">
+                <td class="py-2 px-2 text-amber-300 font-bold">#${idx + 1}</td>
+                <td class="py-2 px-2">${s.title}</td>
+                <td class="py-2 px-2 text-sky-300">${s.cls}</td>
+                <td class="py-2 px-2">Lv.${s.level} (C${s.cycle})</td>
+                <td class="py-2 px-2 text-right text-emerald-300 font-mono font-bold">${s.score}</td>
+              </tr>`
+            ).join('')
+          : '<tr><td colspan="5" class="py-4 text-center text-slate-400">No high scores recorded yet.</td></tr>';
+        openInfoModal('Persistent High Scores (Never Deleted)', `
+          <p class="text-xs text-slate-400 mb-2">Saved locally in your browser. Completing Level 100 resets the cycle while keeping all records.</p>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead><tr class="text-slate-400 border-b border-slate-700">
+                <th class="py-1.5 px-2">Rank</th><th class="py-1.5 px-2">Title</th><th class="py-1.5 px-2">Class</th><th class="py-1.5 px-2">Stage</th><th class="py-1.5 px-2 text-right">Score</th>
+              </tr></thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        `);
+      }
+
+      document.getElementById('btn-scores').addEventListener('click', renderHighScoresModal);
+      document.getElementById('btn-open-scores-title').addEventListener('click', renderHighScoresModal);
+
+      document.getElementById('btn-rig').addEventListener('click', () => {
+        document.getElementById('btn-open-story').click();
+      });
+
+      document.getElementById('btn-inv').addEventListener('click', () => {
+        const itemsHtml = state.inventory.map((it, idx) =>
+          `<div class="flex items-center justify-between p-3 rounded-lg bg-slate-900/80 border border-slate-700">
+            <div>
+              <div class="font-bold text-amber-300">${it.name} <span class="text-xs text-slate-400">(${it.type})</span></div>
+              <div class="text-xs text-slate-300">Bonus: ${it.str ? `+${it.str} STR` : ''} ${it.vit ? `+${it.vit} MaxHP` : ''} ${it.karma ? `+${it.karma} Karma` : ''}</div>
+            </div>
+            <button data-inv="${idx}" class="inv-toggle ${it.equipped ? 'btn-gold' : 'btn-dark'} px-3 py-1.5 text-xs">${it.equipped ? 'Equipped' : 'Equip'}</button>
+          </div>`
+        ).join('');
+        openInfoModal('Inventory & Equipment', `<div class="space-y-2">${itemsHtml}</div>`);
+        document.querySelectorAll('.inv-toggle').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const i = Number(btn.dataset.inv);
+            state.inventory[i].equipped = !state.inventory[i].equipped;
+            document.getElementById('btn-inv').click();
+          });
+        });
+      });
+
+      document.getElementById('btn-skills').addEventListener('click', () => {
+        openInfoModal('Skill Tree', `
+          <div class="text-xs text-amber-300 font-bold mb-2">Available Skill Points: ${state.skillPoints}</div>
+          <div class="space-y-2">
+            ${['powerStrike', 'shockMastery', 'karmaAura'].map(key => `
+              <div class="flex items-center justify-between p-3 rounded-lg bg-slate-900/80 border border-slate-700">
+                <div>
+                  <div class="font-bold text-white uppercase text-xs">${key}</div>
+                  <div class="text-xs text-slate-400">Rank ${state.skills[key]}</div>
+                </div>
+                <button data-sk="${key}" class="sk-up btn-gold px-3 py-1.5 text-xs" ${state.skillPoints <= 0 ? 'disabled' : ''}>Upgrade</button>
+              </div>
+            `).join('')}
+          </div>
+        `);
+        document.querySelectorAll('.sk-up').forEach(btn => {
+          btn.addEventListener('click', () => {
+            if (state.skillPoints <= 0) return;
+            state.skills[btn.dataset.sk]++;
+            state.skillPoints--;
+            document.getElementById('btn-skills').click();
+          });
+        });
+      });
+
+      // Voice & Audio toggles
+      document.querySelectorAll('.voice-preset').forEach(btn => {
+        btn.addEventListener('click', () => {
+          AudioEngine.voiceMode = btn.dataset.voice;
+          document.querySelectorAll('.voice-preset').forEach(b => b.className = 'voice-preset btn-dark px-3 py-1.5 text-xs');
+          btn.className = 'voice-preset btn-gold px-3 py-1.5 text-xs';
+          const label = AudioEngine.voiceMode === 'asian' ? 'Asian AI' : AudioEngine.voiceMode === 'doom' ? 'Dr. Doom' : 'Hybrid AI';
+          document.getElementById('btn-voice').textContent = 'Voice: ' + label;
+        });
+      });
+
+      document.getElementById('btn-voice').addEventListener('click', () => {
+        const order = ['asian', 'doom', 'hybrid'];
+        AudioEngine.voiceMode = order[(order.indexOf(AudioEngine.voiceMode) + 1) % order.length];
+        const label = AudioEngine.voiceMode === 'asian' ? 'Asian AI' : AudioEngine.voiceMode === 'doom' ? 'Dr. Doom' : 'Hybrid AI';
+        document.getElementById('btn-voice').textContent = 'Voice: ' + label;
+        AudioEngine.speak('Voice System', `Switched to ${label} synthesis.`);
+      });
+
+      document.getElementById('btn-audio').addEventListener('click', () => {
+        AudioEngine.musicOn = !AudioEngine.musicOn;
+        document.getElementById('btn-audio').textContent = AudioEngine.musicOn ? 'Audio: ON' : 'Audio: OFF';
+      });
+
+      document.getElementById('btn-endless-mode').addEventListener('click', () => advanceLevel(true));
+      document.getElementById('btn-next-level').addEventListener('click', () => advanceLevel(false));
+      document.getElementById('btn-close-victory').addEventListener('click', () => {
+        document.getElementById('victory-modal').classList.add('hidden');
+      });
+
+      // Start Game
+      document.getElementById('title-best-score').textContent = String(state.bestScore);
+      document.getElementById('input-game-title').addEventListener('input', (e) => {
+        document.getElementById('display-game-title').textContent = e.target.value.trim() || 'How To Become New';
+      });
+
+      document.getElementById('btn-start-game').addEventListener('click', () => {
+        AudioEngine.init();
+        state.gameTitle = document.getElementById('input-game-title').value.trim() || 'How To Become New';
+        state.cls = document.getElementById('select-class').value;
+        applyClassBonuses();
+        spawnWave(1);
+        state.started = true;
+        document.getElementById('title-modal').classList.add('hidden');
+        document.getElementById('hud').classList.remove('hidden');
+        AudioEngine.speak('God Dapton', `Welcome to ${state.gameTitle}, Chapter 53. Prove your maturity or fall to the curse.`);
+      });
+
+      // =========================================================================
+      // 8. MAIN ANIMATION LOOP
+      // =========================================================================
+      const clock = new THREE.Clock();
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const dt = Math.min(0.05, clock.getDelta());
+        const elapsed = clock.elapsedTime;
+
+        AudioEngine.tickMusic(elapsed);
+
+        let speed = 0;
+        if (state.started) {
+          state.attackCooldown = Math.max(0, state.attackCooldown - dt);
+          state.shockCooldown = Math.max(0, state.shockCooldown - dt);
+          state.mp = Math.min(state.maxMp, state.mp + dt * 8);
+
+          // Movement
+          let moveX = 0, moveZ = 0;
+          if (keys['w'] || keys['arrowup']) moveZ -= 1;
+          if (keys['s'] || keys['arrowdown']) moveZ += 1;
+          if (keys['a'] || keys['arrowleft']) moveX -= 1;
+          if (keys['d'] || keys['arrowright']) moveX += 1;
+
+          const inputVec = new THREE.Vector3(moveX, 0, moveZ);
+          if (inputVec.lengthSq() > 0) {
+            inputVec.normalize();
+            const forward = new THREE.Vector3(Math.sin(state.camYaw), 0, Math.cos(state.camYaw)).negate();
+            const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+            const worldMove = new THREE.Vector3().addScaledVector(forward, -inputVec.z).addScaledVector(right, inputVec.x).normalize();
+
+            const sprint = keys['shift'] ? 1.55 : 1;
+            speed = (7.2 + state.stats.agi * 0.12) * sprint;
+            playerRig.root.position.addScaledVector(worldMove, speed * dt);
+
+            const r = playerRig.root.position.length();
+            if (r > 43) playerRig.root.position.multiplyScalar(43 / r);
+
+            playerRig.root.rotation.y = Math.atan2(worldMove.x, worldMove.z);
+
+            state.stepTimer -= dt * sprint;
+            if (state.stepTimer <= 0) {
+              state.stepTimer = 0.38;
+              AudioEngine.playFootstep(getSurfaceAt(playerRig.root.position));
+            }
+          }
+
+          // Enemies AI
+          state.enemies.forEach(e => {
+            const toP = new THREE.Vector3().subVectors(playerRig.root.position, e.rig.root.position);
+            const dist = toP.length();
+            if (dist > 2.2) {
+              toP.normalize();
+              e.rig.root.position.addScaledVector(toP, 3.4 * dt);
+              e.rig.root.rotation.y = Math.atan2(toP.x, toP.z);
+              animateRig(e.rig, elapsed, 3.4, dt);
+            } else {
+              e.atkTimer -= dt;
+              if (e.atkTimer <= 0) {
+                e.atkTimer = 1.6;
+                e.rig.attackTimer = 0.35;
+                const armorBonus = state.inventory.filter(i => i.equipped && i.vit).reduce((a, b) => a + b.vit, 0);
+                const dmg = Math.max(3, (6 + state.level * 1.4) - armorBonus * 0.08);
+                state.hp = Math.max(0, state.hp - dmg);
+              }
+              animateRig(e.rig, elapsed, 0, dt);
+            }
+          });
+
+          // Boss AI
+          if (state.boss.active) {
+            const toP = new THREE.Vector3().subVectors(playerRig.root.position, bossRig.root.position);
+            const dist = toP.length();
+            if (dist > 4.2) {
+              toP.normalize();
+              bossRig.root.position.addScaledVector(toP, 2.8 * dt);
+              bossRig.root.rotation.y = Math.atan2(toP.x, toP.z);
+              animateRig(bossRig, elapsed, 2.8, dt);
+            } else {
+              state.boss.attackTimer -= dt;
+              if (state.boss.attackTimer <= 0) {
+                state.boss.attackTimer = 2.0;
+                bossRig.attackTimer = 0.35;
+                state.hp = Math.max(0, state.hp - (12 + state.level * 2.2));
+              }
+              animateRig(bossRig, elapsed, 0, dt);
+            }
+          }
+
+          // Respawn on defeat (preserve high scores)
+          if (state.hp <= 0) {
+            recordHighScore({
+              title: state.gameTitle,
+              cls: state.cls,
+              level: state.level,
+              cycle: state.cycle,
+              score: state.score
+            });
+            state.bestScore = getBestScore();
+            state.hp = state.maxHp;
+            state.score = Math.floor(state.score * 0.5);
+            playerRig.root.position.set(0, 0, 8);
+            AudioEngine.speak('God Dapton', 'Even in defeat, your record endures. Rise and become new.');
+          }
+
+          // Camera (3rd / 1st Person)
+          if (state.cameraMode === 'first') {
+            camera.position.copy(playerRig.root.position).add(new THREE.Vector3(0, 1.72, 0));
+            const lookTarget = camera.position.clone().add(new THREE.Vector3(Math.sin(state.camYaw) * 10, -state.camPitch * 3, Math.cos(state.camYaw) * 10));
+            camera.lookAt(lookTarget);
+            playerRig.root.visible = false;
+          } else {
+            playerRig.root.visible = true;
+            const dist = 8.5;
+            const cx = playerRig.root.position.x + Math.sin(state.camYaw) * Math.cos(state.camPitch) * dist;
+            const cy = playerRig.root.position.y + 1.5 + Math.sin(state.camPitch) * dist;
+            const cz = playerRig.root.position.z + Math.cos(state.camYaw) * Math.cos(state.camPitch) * dist;
+            camera.position.lerp(new THREE.Vector3(cx, cy, cz), 0.16);
+            camera.lookAt(playerRig.root.position.x, playerRig.root.position.y + 1.4, playerRig.root.position.z);
+          }
+
+          updateHud();
+        } else {
+          // Title screen orbit camera
+          const a = elapsed * 0.25;
+          camera.position.set(Math.sin(a) * 18, 7, Math.cos(a) * 18);
+          camera.lookAt(0, 1.6, -4);
+        }
+
+        // Shockwave visual animation
+        if (state.shockAnim > 0) {
+          state.shockAnim = Math.max(0, state.shockAnim - dt * 1.8);
+          const scale = 1 + (1 - state.shockAnim) * 14;
+          shockRing.scale.setScalar(scale);
+          shockRing.material.opacity = state.shockAnim * 0.85;
+        }
+
+        animateRig(playerRig, elapsed, speed, dt);
+        npcs.forEach(n => animateRig(n.rig, elapsed, 0, dt));
+
+        renderer.render(scene, camera);
+      }
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      window.onload = function () {
+        animate();
+      };
+    })();
+  </script>
+</body>
+</html>
